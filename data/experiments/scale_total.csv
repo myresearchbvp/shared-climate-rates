@@ -1,0 +1,5 @@
+scale,assignment,cap,feasible,missing,K,W,attained,D,D_attained,constrained,countries
+max_E,fixed,93774883851.61781,1,,21,93906366071.87215,0,158016329.95783162,0,10,Belgium|Finland|France|Germany|Greece|Italy|Netherlands|Portugal|Spain|Sweden
+max_E,free,93774883851.61781,1,,21,88843313698.92111,0,24924579.61534947,0,4,Belgium|Greece|Italy|Netherlands
+abs_E0,fixed,93774881186.0478,1,,21,93899214445.65764,0,154858491.25033486,0,10,Belgium|Finland|France|Germany|Greece|Italy|Netherlands|Portugal|Spain|Sweden
+abs_E0,free,93774881186.0478,1,,21,88832129200.3087,0,24671082.982747037,0,4,Belgium|Greece|Italy|Netherlands

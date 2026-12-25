@@ -1,0 +1,7 @@
+band,group,cap,feasible,infeasible_countries,K_at_W,W,attained,extra,extra_attained,deficits,countries
+0.0,fixed,93773701306.34166,1,,21,93874506209.52513,0,132407756.57496808,0,9,Belgium|Finland|France|Germany|Greece|Netherlands|Portugal|Spain|Sweden
+0.0,free,93773701306.34166,1,,21,88823851163.30566,0,21379739.187225077,0,3,Belgium|Greece|Netherlands
+1e-06,fixed,93773705225.77315,1,,21,93882024922.50708,0,139721548.51053074,0,9,Belgium|Finland|France|Germany|Greece|Netherlands|Portugal|Spain|Sweden
+1e-06,free,93773705225.77315,1,,21,88821880721.06581,0,21464050.003953964,0,3,Belgium|Greece|Netherlands
+0.0001,fixed,93781793191.68465,1,,21,93878015440.14378,0,121615892.7816494,0,11,Belgium|Finland|France|Germany|Greece|Italy|Latvia|Netherlands|Portugal|Spain|Sweden
+0.0001,free,93781793191.68465,1,,20,88874599395.05092,0,28109192.813381568,0,5,Belgium|Greece|Italy|Latvia|Netherlands
