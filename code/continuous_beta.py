@@ -38,30 +38,35 @@ def exact_arrays(raw):
 def intervals(ints,scale_p,rate):
  """All closed affine response intervals, with exact comparisons and endpoints."""
  e,b,c,a=ints;lr=Q(rate);br=Q(1e-4);events=defaultdict(list);counts=[0,0];tail=[0,0]
- for i in range(len(e)):
-  h=[(e[i][j]*lr.denominator+lr.numerator*a[i][j])*br.denominator for j in range(13)]
-  v=[b[i][j]*lr.denominator*br.denominator for j in range(13)]
+ ld,ln=lr.denominator,lr.numerator;bd,bn=br.denominator,br.numerator
+ for i,(ei,bi,ai) in enumerate(zip(e,b,a)):
+  h=[(x*ld+ln*y)*bd for x,y in zip(ei,ai)]
+  v=[x*ld*bd for x in bi]
   pairs=list(zip(h,v));lines=list(dict.fromkeys(pairs))
-  band=max(1<<scale_p,max(map(abs,e[i])))*br.numerator*lr.denominator
+  # Of parallel competitors, only the highest intercept imposes a constraint.
+  strongest={}
+  for hj,vj in lines:
+   if vj not in strongest or hj>strongest[vj]:strongest[vj]=hj
+  competitors=list(strongest.items())
+  band=max(1<<scale_p,max(map(abs,ei)))*bn*ld
   for kind,delta in enumerate((0,band)):
-   bounds={} if len(lines)<13 else None
+   bounds={}
    for s,line in enumerate(pairs):
-    if bounds is None or line not in bounds:
-     hs,vs=line;lo_n,lo_d=0,1;hi_n=hi_d=None;valid=True
-     for hj,vj in lines:
-      # (vs-vj)*beta >= hj-hs-delta
-      den=vs-vj;num=hj-hs-delta
-      if den==0:
-       if num>0:valid=False;break
-      elif den>0:
-       if num*lo_d>lo_n*den:lo_n,lo_d=num,den
-      else:
-       num,den=-num,-den
-       if hi_n is None or num*hi_d<hi_n*den:hi_n,hi_d=num,den
-      if hi_n is not None and hi_n*lo_d<lo_n*hi_d:valid=False;break
-     interval=(Q(lo_n,lo_d),None if hi_n is None else Q(hi_n,hi_d)) if valid else None
-     if bounds is not None:bounds[line]=interval
-    else:interval=bounds[line]
+    if line not in bounds:
+     hs,vs=line;lo_n,lo_d=0,1;hi_n=hi_d=None
+     valid=strongest[vs]-hs<=delta
+     if valid:
+      for vj,hj in competitors:
+       if vj==vs:continue
+       den=vs-vj;num=hj-hs-delta
+       if den>0:
+        if num*lo_d>lo_n*den:lo_n,lo_d=num,den
+       else:
+        num,den=-num,-den
+        if hi_n is None or num*hi_d<hi_n*den:hi_n,hi_d=num,den
+       if hi_n is not None and hi_n*lo_d<lo_n*hi_d:valid=False;break
+     bounds[line]=(Q(lo_n,lo_d),None if hi_n is None else Q(hi_n,hi_d)) if valid else None
+    interval=bounds[line]
     if interval is None:continue
     lo,hi=interval
     events[lo].append((i,s,kind,1))

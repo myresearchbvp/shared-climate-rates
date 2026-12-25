@@ -137,11 +137,23 @@ def sweep(prepared, rate, targets):
             cm, bm = masks[0][i], masks[1][i]
             assert cm and bm and cm & bm == cm
             s = (cm & -cm).bit_length()-1
-            allow = [j for j in range(13) if bm >> j & 1]
-            # At equal transfers the larger slope applies just to the right.
-            z = max(allow, key=lambda j: (u*a[i][j] + v*b[i][j], b[i][j]))
-            row = [min(x[i][j] for j in allow) for x in (e, b, c)]
-            row += [a[i][s], b[i][s], a[i][z], b[i][z]]
+            ei, bi, ci, ai = e[i], b[i], c[i], a[i]
+            j = (bm & -bm).bit_length() - 1
+            em, bm_min, cm_min = ei[j], bi[j], ci[j]
+            z = j
+            rest = bm & (bm - 1)
+            if rest:
+                payment = u*ai[j] + v*bi[j]
+                while rest:
+                    j = (rest & -rest).bit_length() - 1
+                    rest &= rest - 1
+                    em = min(em, ei[j])
+                    bm_min = min(bm_min, bi[j])
+                    cm_min = min(cm_min, ci[j])
+                    value = u*ai[j] + v*bi[j]
+                    if value > payment or (value == payment and bi[j] > bi[z]):
+                        payment, z = value, j
+            row = [em, bm_min, cm_min, ai[s], bi[s], ai[z], bi[z]]
             for j in range(7):
                 total[j] += row[j] - rows[i][j]
             rows[i] = row

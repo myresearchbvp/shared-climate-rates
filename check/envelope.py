@@ -105,7 +105,10 @@ def breaks(data):
                 points.add(Q(n,d))
     knots = sorted(points)
     for lo, hi in zip(knots, knots[1:] + [None]):
-        _, eligible = respond(data, *interior(lo, hi))
+        num, den = interior(lo, hi)
+        utility = [a * den + k * num for a, k in zip(y, b)]
+        cut = max(utility) - band * den
+        eligible = [i for i, value in enumerate(utility) if value >= cut]
         if len(eligible) > 1:
             for x, _ in hull(t, b, eligible)[1:]:
                 if x > lo and (hi is None or x < hi):

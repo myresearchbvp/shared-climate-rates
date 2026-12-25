@@ -1,13 +1,13 @@
 """Reproduce the analysis in a new directory without changing the source files."""
 
-import argparse, csv, hashlib, sys, subprocess, tempfile, time
+import argparse, csv, hashlib, os, sys, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from shutil import copytree
 
 if not __debug__:
     raise SystemExit("Run with assertions enabled.")
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "code"))
 import safeguards
 
@@ -43,7 +43,7 @@ def main():
     parser.add_argument(
         "--output", type=Path, required=True, help="New folder for results"
     )
-    parser.add_argument("--workers", default=4, type=int)
+    parser.add_argument("--workers", type=int, help="Number of CPU workers")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--quick",
@@ -57,7 +57,9 @@ def main():
     )
     args = parser.parse_args()
     t = time.monotonic()
-    w = args.workers
+    available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    w = args.workers if args.workers is not None else (4 if args.quick else min(4, available))
+    branch_workers = w if args.quick else max(1, w // 2)
     if w < 1:
         parser.error("Use at least one worker")
     for line in (ROOT / "docs/checksums.sha256").read_text().splitlines():
@@ -86,7 +88,7 @@ def main():
                     checked("check/" + name + ".py", db, schedule, x)
                 checked("check/verify_" + name + ".py", db, schedule, x)
             checked("tests/test_certificates.py", db, schedule, x)
-            checked("check/domain.py", db, schedule, x, w)
+            checked("check/domain.py", db, schedule, x, branch_workers)
 
         def contracts():
             if not args.quick:
@@ -108,7 +110,7 @@ def main():
                     x / "national.csv",
                 )
                 checked("check/limits.py", db, schedule, x / "critical.csv")
-            checked("check/portfolios.py", db, schedule, p / "policies.csv", x, w)
+            checked("check/portfolios.py", db, schedule, p / "policies.csv", x, branch_workers)
             for name in ("responses", "mechanism"):
                 checked("check/" + name + ".py", db, schedule, p / "policies.csv", x)
 
@@ -130,17 +132,25 @@ def main():
             checked("code/safeguards.py", "--workers", w, "--output", p)
         for ref in (d / "safeguards").glob("*.csv"):
             match(ref, p / ref.name)
-        with ThreadPoolExecutor(max_workers=3 if w >= 3 else 1) as pool:
-            tasks = [
-                pool.submit(job)
-                for job in ([sensitivity] if args.full else [])
-                + [certificates, contracts]
-            ]
+        def starting_policy():
             checked("check/starting_policy.py", db, o / "fixed_groups")
             for ref in schedule.parent.iterdir():
                 match(ref, o / "fixed_groups" / ref.name)
-            for result in tasks:
-                result.result()
+
+        if args.quick:
+            with ThreadPoolExecutor(max_workers=3 if w >= 3 else 1) as pool:
+                tasks = [pool.submit(job) for job in (certificates, contracts)]
+                starting_policy()
+                for result in tasks:
+                    result.result()
+        else:
+            # Keep the independent branches within the CPU worker budget.
+            with ThreadPoolExecutor(max_workers=min(2, w)) as pool:
+                tasks = [pool.submit(job) for job in (certificates, contracts, starting_policy)]
+                for result in tasks:
+                    result.result()
+            if args.full:
+                sensitivity()
     # List archived inputs explicitly. Full must regenerate every experiment.
     supplied = []
     if not args.full:
