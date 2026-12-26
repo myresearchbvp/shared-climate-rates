@@ -118,7 +118,7 @@ def figure1(data, out, policies):
         left += n / paid * 100
     ax.text(0, 1.08, f'{paid:,} units', fontsize=10.4, weight='bold')
     for j, (n, c, label) in enumerate(zip(counts, colors,
-                    ['Same land use', 'Changed, still below', 'At or above reference'])):
+                    ['Same action', 'Changed, still below', 'At or above reference'])):
         yy = .40 - j * .24
         ax.scatter(1, yy, marker='s', s=32, color=c, clip_on=False)
         ax.text(6, yy, label, va='center', fontsize=8.4)
@@ -255,7 +255,7 @@ def figure3(data,out,policies):
     ax.set_yticks(range(5),labels,fontsize=9);ax.invert_yaxis();ax.set_xlim(0,310)
     ax.set_xticks([0,50,100,150,200]);ax.set_xlabel('Land units changing scenario')
     clean(ax);ax.tick_params(axis='y',length=0);ax.spines['left'].set_visible(False)
-    fig.text(.12,.445,r'$\mathbf{(c)}$  Canonical choices on the 351 units that switch scenarios',fontsize=10)
+    fig.text(.12,.425,r'$\mathbf{(c)}$  Canonical choices on the 351 units that switch scenarios',fontsize=10)
     fig.legend(handles=[Patch(color=RUST,label='New local loss'),Patch(color=TEAL,label='Recovery'),Patch(color=GRAY,label='Other change')],
                ncol=3,loc='center',bbox_to_anchor=(.54,.025),fontsize=9,handlelength=1, columnspacing=1.4)
     save(fig,out,'Figure3')
