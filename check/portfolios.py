@@ -1,4 +1,4 @@
-"""Construct the portfolios in Sections 3 and S7 and check all national accounts."""
+"""Construct the portfolios in Sections 3 and S6 and check all national accounts."""
 
 if not __debug__:
     raise RuntimeError("Run with assertions enabled.")

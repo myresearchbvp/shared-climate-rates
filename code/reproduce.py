@@ -38,6 +38,42 @@ def match(source, target):
         assert next(a) == next(b) and sorted(a) == sorted(b), source
 
 
+# These are the only experiment tables that may come from the distribution.
+CORE_SUPPLIED = tuple(name + ".csv" for name in (
+    "bands_country", "bands_reference", "bands_summary", "bands_total",
+    "envelope_country", "envelope_reference", "envelope_share", "envelope_total",
+    "fixed_targets", "prices_country", "prices_margin", "prices_pairs",
+    "rebase_country", "rebase_total", "reoptimized", "scale_national", "scale_total",
+))
+QUICK_INITIAL = tuple(name + ".csv" for name in (
+    "continuous_leaves", "continuous_summary", "rate_count", "rate_count_leaves",
+    "national", "four_claimants",
+))
+QUICK_SUPPLIED = CORE_SUPPLIED + tuple(name + ".csv" for name in (
+    "changes", "continuous_witnesses", "critical", "five_sites", "incidence",
+    "italy_accounts", "italy_transitions", "sites",
+))
+REQUIRED_NEW = {"four_claimants.csv", "loss_cohorts.csv", "financing_summary.csv",
+                "rebase_assignment.csv"}
+
+
+def supply(archive, output, names):
+    for name in names:
+        dest = output / name
+        assert not dest.exists(), name
+        dest.write_bytes((archive / name).read_bytes())
+    return list(names)
+
+
+def check_experiments(archive, output):
+    actual = {f.name for f in output.glob("*.csv")}
+    expected = {f.name for f in archive.glob("*.csv")}
+    assert REQUIRED_NEW <= actual, REQUIRED_NEW - actual
+    assert actual == expected, (expected - actual, actual - expected)
+    for name in sorted(expected):
+        match(archive / name, output / name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -74,6 +110,7 @@ def main():
     p = o / "safeguards"
     schedule = d / "fixed_groups/fixed_group_policies.csv"
     archive = d / "experiments"
+    supplied = []
     with tempfile.TemporaryDirectory() as temp:
         db = safeguards.extract(Path(temp).resolve())
 
@@ -88,7 +125,14 @@ def main():
                     checked("check/" + name + ".py", db, schedule, x)
                 checked("check/verify_" + name + ".py", db, schedule, x)
             checked("tests/test_certificates.py", db, schedule, x)
-            checked("check/domain.py", db, schedule, x, branch_workers)
+            checked("check/domain.py", db, schedule, x, branch_workers,
+                    *([] if args.quick else ["--four-claimants"]))
+            # Core rebuilds the exact certificate and checks its closed partition
+            # against the independently checked reference. Quick and Full also
+            # recalculate every residual from all thirteen original actions.
+            checked("check/verify_strips.py", db, schedule, x / "four_claimants.csv",
+                    "--workers", branch_workers,
+                    *(["--geometry-only"] if not args.quick and not args.full else []))
 
         def contracts():
             if not args.quick:
@@ -116,16 +160,8 @@ def main():
 
         if args.quick:
             copytree(d / "safeguards", p)
-            for stem in (
-                "continuous_leaves",
-                "continuous_summary",
-                "rate_count",
-                "rate_count_leaves",
-                "national",
-            ):
-                (x / (stem + ".csv")).write_bytes(
-                    (archive / (stem + ".csv")).read_bytes()
-                )
+            supplied.extend(supply(archive, x, QUICK_INITIAL))
+            supplied.append("safeguards/*")
         else:
             checked("tests/test_safeguards.py")
             checked("check/test_envelope.py")
@@ -151,28 +187,14 @@ def main():
                     result.result()
             if args.full:
                 sensitivity()
-    # List archived inputs explicitly. Full must regenerate every experiment.
-    supplied = []
-    if not args.full:
-        for f in archive.glob("*.csv"):
-            if not (x / f.name).exists() and f.name != "financing.csv":
-                (x / f.name).write_bytes(f.read_bytes())
-                supplied.append(f.name)
     if args.quick:
-        supplied.extend(
-            [
-                "continuous_leaves.csv",
-                "continuous_summary.csv",
-                "rate_count.csv",
-                "rate_count_leaves.csv",
-                "national.csv",
-                "safeguards/*",
-            ]
-        )
+        supplied.extend(supply(archive, x, QUICK_SUPPLIED))
+    elif not args.full:
+        supplied.extend(supply(archive, x, CORE_SUPPLIED))
     checked("code/finance.py", p, x)
-    assert {f.name for f in archive.glob("*.csv")} == {f.name for f in x.glob("*.csv")}
-    for output in x.glob("*.csv"):
-        match(archive / output.name, output)
+    checked("check/summary.py", schedule, x)
+    check_experiments(archive, x)
+    checked("tests/test_results.py", x)
     checked("code/plots.py", x, o / "figures", "--policies", p)
     label = "Quick" if args.quick else ("Full" if args.full else "Core")
     (o / "run.txt").write_text(

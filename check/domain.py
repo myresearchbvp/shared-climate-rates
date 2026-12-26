@@ -406,6 +406,16 @@ def ranges():
     return tests
 
 
+def certify_country(args):
+    db, plan, cases = args
+    name = plan["country"]
+    with sqlite3.connect(db) as con:
+        data = get(con, name)
+    floors, cap, _ = baseline(data, plan)
+    return [[name, *case, *box] for case in cases
+            for box in exclude(data, floors, cap, *case)]
+
+
 def certify(args):
     db, plan, case = args
     name = plan["country"]
@@ -432,3 +442,16 @@ if __name__ == "__main__":
             )
             for block in pool.map(certify, tasks):
                 w.writerows(block)
+
+        if "--four-claimants" in sys.argv[5:]:
+            from verify_strips import CASES, FIELDS
+            groups = {}
+            for name, extra, left, right, top, _ in CASES:
+                groups.setdefault(name, []).append((extra, left, right, top))
+            jobs = [(db, plans[name], cases) for name, cases in groups.items()]
+            with (ProcessPoolExecutor(int(sys.argv[4])) as pool,
+                  (out / "four_claimants.csv").open("w", newline="") as f):
+                writer = csv.writer(f)
+                writer.writerow(FIELDS)
+                for block in pool.map(certify_country, jobs):
+                    writer.writerows(block)

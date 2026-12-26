@@ -28,6 +28,7 @@ tbl = []
 valid = []
 stress = []
 ind = []
+cohorts = []
 for r in pol:
     if (
         r["objective"] == "W"
@@ -184,6 +185,15 @@ for row in a:
     po = P[R, yo]
     old = L[R, yo]
     ch = yo != yg
+    # Compare stored scores exactly at the strict five-percent boundary.
+    paid = po & (o > 0)
+    severe = np.zeros(len(yo), dtype=bool)
+    for i in np.flatnonzero(paid):
+        severe[i] = 20 * F(float(B[i, yo[i]])) < 19 * F(float(B[i, 0]))
+    restored = B[R, yg] >= B[:, 0]
+    for group, mask in (("paid_loss", paid), ("loss_over_5_percent", severe)):
+        cohorts.append(dict(country=name, group=group, units=n(mask),
+                            changed=n(mask & ch), recovered=n(mask & restored)))
     data = {}
     for label, l, b, g, r in labels:
         y, m, z = solve(l, b, g)
@@ -299,4 +309,9 @@ for k in (0, 1, 2, 5):
         )
     )
 dump("pool", pool)
+for group in ("paid_loss", "loss_over_5_percent"):
+    rows = [r for r in cohorts if r["group"] == group]
+    cohorts.append(dict(country="Total", group=group,
+                        **{k: sum(r[k] for r in rows) for k in ("units", "changed", "recovered")}))
+dump("loss_cohorts", cohorts)
 conn.close()

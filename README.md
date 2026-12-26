@@ -15,6 +15,6 @@ python code/reproduce.py --output core_results
 python code/reproduce.py --full --output full_results
 ```
 
-Choose one run after installation. Quick checks the data, certificates and offers. Core also repeats the main rate searches. Full adds the independent envelope calculation and sensitivity analyses. Allow about a minute for Quick, 6 minutes for Core or 15 minutes for Full on a multicore computer. Installation and download time are separate. The file `run.txt` lists any tables taken from the archive.
+Choose one run after installation. Quick checks the data, certificates and offers. Core also repeats the main rate searches. Full adds the independent envelope calculation and sensitivity analyses. Runtime depends on the CPU. The file `run.txt` lists any tables taken from the archive.
 
 [Methods and results](docs/replication.md) · [MIT for code, CC BY 4.0 for original materials and CC0 for source data](LICENSES/README.md)
